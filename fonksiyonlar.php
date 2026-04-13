@@ -1,9 +1,7 @@
 <?php
 require_once 'baglan.php'; 
 
-require 'PHPMailer/src/Exception.php';
-require 'PHPMailer/src/PHPMailer.php';
-require 'PHPMailer/src/SMTP.php';
+require_once 'vendor/autoload.php';
 require_once 'ayarlar.php'; 
 
 use PHPMailer\PHPMailer\PHPMailer;
@@ -42,6 +40,15 @@ function mailGonder($alici_mail, $alici_ad, $kod) {
         $mail->Port       = MAIL_PORT;
         $mail->CharSet    = 'UTF-8';
 
+        // XAMPP ve local ortamlar için SSL sertifika doğrulama hatasını çözer
+        $mail->SMTPOptions = array(
+            'ssl' => array(
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true
+            )
+        );
+
         $mail->setFrom(MAIL_USER, 'Esnafım.');
         $mail->addAddress($alici_mail, $isim);
 
@@ -70,6 +77,66 @@ function mailGonder($alici_mail, $alici_ad, $kod) {
                 
                 <p style='color: #9ca3af; font-size: 12px; text-align: center;'>
                     © 2026 Esnafım. Platformu
+                </p>
+            </div>
+        </div>";
+
+        $mail->send();
+        return true;
+    } catch (Exception $e) {
+        error_log("Mail Gönderim Hatası (SMTP): " . $e->getMessage());
+        return false;
+    }
+}
+
+function mailSifreSifirla($alici_mail, $isim, $token) {
+    global $db;
+    global $site_url; // config.php'den çekilir veya SITE_URL tanımlıysa kullanılır. Veya manuel.
+    $reset_link = "http://localhost/mahalle-esnafi-projesi/sifre_sifirla.php?token=" . $token;
+
+    $mail = new PHPMailer(true);
+    try {
+        $mail->isSMTP();
+        $mail->Host       = MAIL_HOST;
+        $mail->SMTPAuth   = true;
+        $mail->Username   = MAIL_USER;
+        $mail->Password   = MAIL_PASS;
+        $mail->SMTPSecure = 'tls';
+        $mail->Port       = MAIL_PORT;
+        $mail->CharSet    = 'UTF-8';
+
+        $mail->SMTPOptions = array(
+            'ssl' => array(
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true
+            )
+        );
+
+        $mail->setFrom(MAIL_USER, 'Esnafım.');
+        $mail->addAddress($alici_mail, $isim);
+
+        $mail->isHTML(true);
+        $mail->Subject = 'Şifre Sıfırlama Talebi - Esnafım.';
+        
+        $mail->Body = "
+        <div style='background-color: #f9fafb; padding: 40px; font-family: sans-serif;'>
+            <div style='max-width: 500px; margin: 0 auto; background-color: #ffffff; border-radius: 24px; padding: 40px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f3f4f6;'>
+                
+                <h2 style='color: #111827; font-size: 24px; font-weight: 900; margin-bottom: 20px;'>Merhaba $isim,</h2>
+                
+                <p style='color: #4b5563; font-size: 16px; line-height: 1.6; margin-bottom: 30px;'>
+                    Hesabın için bir şifre sıfırlama talebi aldık. Eğer bu işlemi sen yapmadıysan, bu e-postayı görmezden gelebilirsin. Güvenliğin için hesabın koruma altındadır.
+                </p>
+
+                <div style='text-align: center; margin: 40px 0;'>
+                    <a href='$reset_link' style='background-color: #4f46e5; color: #ffffff; text-decoration: none; padding: 16px 32px; border-radius: 50px; font-weight: 800; font-size: 16px; display: inline-block;'>Şifremi Sıfırla</a>
+                </div>
+
+                <p style='color: #9ca3af; font-size: 12px; line-height: 1.5; margin-top: 40px; border-top: 1px solid #f3f4f6; padding-top: 20px;'>
+                    <strong>Not:</strong> Bu linkin süresi güvenlik sebebiyle 1 saat sonra dolacaktır.<br>
+                    Eğer butona tıklayamıyorsan şu linki kopyalayabilirsin:<br>
+                    <span style='color: #4f46e5;'>$reset_link</span>
                 </p>
             </div>
         </div>";

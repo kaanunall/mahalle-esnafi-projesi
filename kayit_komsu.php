@@ -18,55 +18,37 @@ $mesaj = "";
 $adim = 1; 
 
 if(isset($_POST['kod_gonder'])){
-    $email = $_POST['email'];
+    $email = trim($_POST['email']);
+    $ad_soyad = htmlspecialchars(trim($_POST['ad_soyad']));
+    $sifre = $_POST['sifre'];
+    $ilce = htmlspecialchars(trim($_POST['ilce'] ?? ''));
+    $mahalle = htmlspecialchars(trim($_POST['mahalle'] ?? ''));
 
-    // --- EKLEME: E-POSTA KONTROLÜ (Hem esnaf hem kullanıcı tablosuna bakar) ---
-    $mail_kontrol = $db->prepare("SELECT email FROM kullanici_giris WHERE email = ? UNION SELECT email FROM esnaf_giris WHERE email = ?");
-    $mail_kontrol->execute([$email, $email]);
-
-    if($mail_kontrol->rowCount() > 0){
-        $mesaj = "Bu e-posta adresi zaten kullanımda!";
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $mesaj = "Lütfen geçerli bir e-posta adresi girin!";
     } else {
-        $_SESSION['temp_user'] = $_POST;
-        $_SESSION['temp_user']['sifre'] = password_hash($_POST['sifre'], PASSWORD_DEFAULT);
+        $mail_kontrol = $db->prepare("SELECT email FROM kullanici_giris WHERE email = ? UNION SELECT email FROM esnaf_giris WHERE email = ?");
+        $mail_kontrol->execute([$email, $email]);
 
-        $kod = rand(100000, 999999);
-        $_SESSION['temp_kod'] = $kod;
-        $_SESSION['temp_kod_tarih'] = date('Y-m-d H:i:s', strtotime('+10 minutes'));
-
-        // Fonksiyona formdan gelen ad_soyad bilgisini gönderiyoruz
-        if(mailGonder($email, $_POST['ad_soyad'], $kod)){
-            $adim = 2;
-            $mesaj = "E-postana 6 haneli onay kodu gönderildi!";
-        } else { 
-            $mesaj = "Mail gönderilemedi! SMTP ayarlarını kontrol edin."; 
-        }
-    }
-}
-
-if(isset($_POST['kaydi_tamamla'])){
-    if($_POST['dogrulama_kodu'] == $_SESSION['temp_kod'] && date('Y-m-d H:i:s') < $_SESSION['temp_kod_tarih']){
-        $u = $_SESSION['temp_user'];
-        
-        // --- EKLEME: EŞSİZ ID ÜRETİMİ (Çakışma ihtimalini sıfırlayan döngü) ---
-        do {
-            $user_id = rand(100000000, 999999999); 
-            $id_check = $db->prepare("SELECT user_id FROM kullanici_giris WHERE user_id = ?");
-            $id_check->execute([$user_id]);
-        } while($id_check->rowCount() > 0);
-        
-        $kaydet = $db->prepare("INSERT INTO kullanici_giris SET user_id=?, ad_soyad=?, email=?, sifre=?, asıl_ilce=?, asıl_mahalle=?, dogrulama_kod=?, kod_durum=1, kod_son_tarih=?");
-        
-        if($kaydet->execute([$user_id, $u['ad_soyad'], $u['email'], $u['sifre'], $u['ilce'], $u['mahalle'], $_SESSION['temp_kod'], $_SESSION['temp_kod_tarih']])){
-            unset($_SESSION['temp_user'], $_SESSION['temp_kod'], $_SESSION['temp_kod_tarih']);
-            echo "<script>alert('Aramıza hoş geldin komşu! Şimdi giriş yapabilirsin.'); window.location='giris.php';</script>";
-            exit;
+        if($mail_kontrol->rowCount() > 0){
+            $mesaj = "Bu e-posta adresi zaten kullanımda!";
         } else {
-            $mesaj = "Kayıt sırasında bir hata oluştu!";
+            do {
+                $user_id = rand(100000000, 999999999); 
+                $id_check = $db->prepare("SELECT user_id FROM kullanici_giris WHERE user_id = ?");
+                $id_check->execute([$user_id]);
+            } while($id_check->rowCount() > 0);
+            
+            $sifre_hash = password_hash($sifre, PASSWORD_DEFAULT);
+            $kaydet = $db->prepare("INSERT INTO kullanici_giris SET user_id=?, ad_soyad=?, email=?, sifre=?, asıl_ilce=?, asıl_mahalle=?");
+            
+            if($kaydet->execute([$user_id, $ad_soyad, $email, $sifre_hash, $ilce, $mahalle])){
+                echo "<script>alert('Aramıza hoş geldin komşu! Şimdi giriş yapabilirsin.'); window.location='giris.php';</script>";
+                exit;
+            } else {
+                $mesaj = "Kayıt sırasında bir hata oluştu!";
+            }
         }
-    } else { 
-        $adim = 2; 
-        $mesaj = "Kod hatalı veya süresi dolmuş!"; 
     }
 }
 ?>
@@ -101,17 +83,11 @@ if(isset($_POST['kaydi_tamamla'])){
             <option value="">Önce İlçe Seçiniz</option>
         </select>
 
-        <button name="kod_gonder" class="w-full bg-indigo-600 text-white p-5 rounded-3xl font-black text-lg hover:bg-black transition-all shadow-lg mt-4 uppercase">Kodu Gönder</button>
+        <button name="kod_gonder" class="w-full bg-indigo-600 text-white p-5 rounded-3xl font-black text-lg hover:bg-black transition-all shadow-lg mt-4 uppercase">Kayıt Ol</button>
         
         <div class="text-center pt-4">
             <a href="giris.php" class="text-[10px] font-black text-gray-400 uppercase tracking-widest hover:text-indigo-600">Zaten üyeyim, giriş yap</a>
         </div>
-    </form>
-    <?php else: ?>
-    <form method="POST" class="space-y-6 text-center">
-        <p class="text-gray-500 text-sm"><b><?php echo $_SESSION['temp_user']['email'] ?? ''; ?></b> adresine gelen kodu girin:</p>
-        <input type="text" name="dogrulama_kodu" maxlength="6" placeholder="000000" required class="w-full p-6 text-center text-4xl tracking-[1.5rem] font-black bg-gray-50 rounded-3xl border-2 border-indigo-500 outline-none text-indigo-600">
-        <button name="kaydi_tamamla" class="w-full bg-black text-white p-5 rounded-3xl font-black text-xl hover:bg-indigo-600 transition-all shadow-2xl uppercase">Hesabı Doğrula ve Bitir</button>
     </form>
     <?php endif; ?>
 </main>

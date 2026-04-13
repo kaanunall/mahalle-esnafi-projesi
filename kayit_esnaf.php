@@ -16,57 +16,48 @@ $mesaj = "";
 $adim = 1; 
 
 if(isset($_POST['esnaf_kod_gonder'])){
-    $email = $_POST['email'];
+    $email = trim($_POST['email']);
+    $dukkan_adi = htmlspecialchars(trim($_POST['dukkan_adi']));
+    $esnaf_tipi = htmlspecialchars(trim($_POST['esnaf_tipi']));
+    $sifre = $_POST['sifre'];
+    $ilce = htmlspecialchars(trim($_POST['ilce'] ?? ''));
+    $mahalle = htmlspecialchars(trim($_POST['mahalle'] ?? ''));
+    $sokak = htmlspecialchars(trim($_POST['sokak'] ?? ''));
+    $bina_no = htmlspecialchars(trim($_POST['bina_no'] ?? ''));
 
-    // --- EKLEME: E-POSTA KONTROLÜ (Hem esnaf hem kullanıcı tablosuna bakar) ---
-    $mail_kontrol = $db->prepare("SELECT email FROM kullanici_giris WHERE email = ? UNION SELECT email FROM esnaf_giris WHERE email = ?");
-    $mail_kontrol->execute([$email, $email]);
-
-    if($mail_kontrol->rowCount() > 0){
-        $mesaj = "Bu e-posta adresi sistemde zaten kayıtlı!";
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $mesaj = "Lütfen geçerli bir e-posta adresi girin!";
     } else {
-        $_SESSION['temp_esnaf'] = $_POST;
-        $_SESSION['temp_esnaf']['sifre'] = password_hash($_POST['sifre'], PASSWORD_DEFAULT);
-        $kod = rand(100000, 999999);
-        $_SESSION['temp_kod'] = $kod;
-        $_SESSION['temp_kod_tarih'] = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+        $mail_kontrol = $db->prepare("SELECT email FROM kullanici_giris WHERE email = ? UNION SELECT email FROM esnaf_giris WHERE email = ?");
+        $mail_kontrol->execute([$email, $email]);
 
-        // Fonksiyona formdan gelen dukkan_adi bilgisini gönderiyoruz
-        if(mailGonder($email, $_POST['dukkan_adi'], $kod)){
-            $adim = 2;
-            $mesaj = "Doğrulama kodu e-postanıza gönderildi.";
-        } else { $mesaj = "Mail gönderim hatası!"; }
-    }
-}
+        if($mail_kontrol->rowCount() > 0){
+            $mesaj = "Bu e-posta adresi sistemde zaten kayıtlı!";
+        } else {
+            do {
+                $yeni_id = rand(100000000, 999999999);
+                $check = $db->prepare("SELECT dukkan_id FROM esnaflar WHERE dukkan_id = ?");
+                $check->execute([$yeni_id]);
+            } while($check->rowCount() > 0);
 
-if(isset($_POST['esnaf_kaydi_tamamla'])){
-    if($_POST['dogrulama_kodu'] == $_SESSION['temp_kod'] && date('Y-m-d H:i:s') < $_SESSION['temp_kod_tarih']){
-        $e = $_SESSION['temp_esnaf'];
-        
-        // --- EKLEME: EŞSİZ DÜKKAN ID ÜRETİMİ ---
-        do {
-            $yeni_id = rand(100000000, 999999999);
-            $check = $db->prepare("SELECT dukkan_id FROM esnaflar WHERE dukkan_id = ?");
-            $check->execute([$yeni_id]);
-        } while($check->rowCount() > 0);
-
-        try {
-            $db->beginTransaction();
-            $s1 = $db->prepare("INSERT INTO esnaflar SET dukkan_id=?, dukkan_adi=?, esnaf_tipi=?, il='İstanbul', ilce=?, mahalle=?, sokak=?, bina_no=?");
-            $s1->execute([$yeni_id, $e['dukkan_adi'], $e['esnaf_tipi'], $e['ilce'], $e['mahalle'], $e['sokak'], $e['bina_no']]);
-            
-            $s2 = $db->prepare("INSERT INTO esnaf_giris SET esnaf_id=?, dukkan_id=?, email=?, sifre=?, dogrulama_kod=?, kod_durum=1, kod_son_tarih=?");
-            $s2->execute([$yeni_id, $yeni_id, $e['email'], $e['sifre'], $_SESSION['temp_kod'], $_SESSION['temp_kod_tarih']]);
-            
-            $db->commit();
-            unset($_SESSION['temp_esnaf'], $_SESSION['temp_kod']);
-            echo "<script>alert('Dükkan başarıyla açıldı!'); window.location='giris.php';</script>";
-            exit;
-        } catch (Exception $ex) { 
-            $db->rollBack(); 
-            $mesaj = "Hata oluştu, lütfen tekrar deneyin."; 
+            try {
+                $sifre_hash = password_hash($sifre, PASSWORD_DEFAULT);
+                $db->beginTransaction();
+                $s1 = $db->prepare("INSERT INTO esnaflar SET dukkan_id=?, dukkan_adi=?, esnaf_tipi=?, il='İstanbul', ilce=?, mahalle=?, sokak=?, bina_no=?");
+                $s1->execute([$yeni_id, $dukkan_adi, $esnaf_tipi, $ilce, $mahalle, $sokak, $bina_no]);
+                
+                $s2 = $db->prepare("INSERT INTO esnaf_giris SET esnaf_id=?, dukkan_id=?, email=?, sifre=?");
+                $s2->execute([$yeni_id, $yeni_id, $email, $sifre_hash]);
+                
+                $db->commit();
+                echo "<script>alert('Dükkan başarıyla açıldı!'); window.location='giris.php';</script>";
+                exit;
+            } catch (Exception $ex) { 
+                $db->rollBack(); 
+                $mesaj = "Hata oluştu, lütfen tekrar deneyin."; 
+            }
         }
-    } else { $adim = 2; $mesaj = "Kod hatalı veya süresi dolmuş!"; }
+    }
 }
 
 include 'header.php'; 
@@ -114,14 +105,7 @@ include 'header.php';
         <input type="text" name="sokak" placeholder="Sokak / Cadde" class="p-4 bg-gray-50 rounded-2xl outline-none focus:ring-2 focus:ring-amber-500 border-none">
         <input type="text" name="bina_no" placeholder="Bina No" class="p-4 bg-gray-50 rounded-2xl outline-none focus:ring-2 focus:ring-amber-500 border-none">
 
-        <button name="esnaf_kod_gonder" class="md:col-span-2 bg-amber-500 text-white p-5 rounded-3xl font-black text-lg hover:bg-black hover:scale-[1.02] transition-all shadow-lg mt-4 uppercase">Doğrulama Kodu Gönder</button>
-    </form>
-    <?php else: ?>
-    <form method="POST" class="space-y-6 text-center">
-        <p class="text-gray-500 font-medium">E-postana gelen 6 haneli kodu gir:</p>
-        <input type="text" name="dogrulama_kodu" maxlength="6" placeholder="000000" required class="w-full p-6 text-center text-5xl tracking-[1.5rem] font-black bg-gray-50 rounded-3xl border-2 border-amber-500 outline-none text-amber-600">
-        <button name="esnaf_kaydi_tamamla" class="w-full bg-black text-white p-5 rounded-3xl font-black text-xl hover:bg-amber-600 transition-all shadow-2xl uppercase">Dükkanı Onayla ve Aç</button>
-        <div class="pt-4"><a href="kayit_esnaf.php" class="text-xs font-bold text-gray-400 underline">Bilgileri Düzenle</a></div>
+        <button name="esnaf_kod_gonder" class="md:col-span-2 bg-amber-500 text-white p-5 rounded-3xl font-black text-lg hover:bg-black hover:scale-[1.02] transition-all shadow-lg mt-4 uppercase">Dükkanı Aç</button>
     </form>
     <?php endif; ?>
 </main>

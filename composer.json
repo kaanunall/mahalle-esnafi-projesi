@@ -1,0 +1,6 @@
+{
+    "require": {
+        "iyzico/iyzipay-php": "^2.0",
+        "phpmailer/phpmailer": "^7.0"
+    }
+}

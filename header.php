@@ -1,5 +1,16 @@
 <?php
 ob_start(); 
+// Siber Güvenlik İyileştirmeleri: Session / Cookie Güvenliği ve HTTP Başlıkları
+ini_set('session.cookie_httponly', 1);
+ini_set('session.use_only_cookies', 1);
+ini_set('session.cookie_samesite', 'Strict');
+// ini_set('session.cookie_secure', 1); // HTTPS'e geçildiğinde açılmalı
+
+header("X-Frame-Options: SAMEORIGIN");
+header("X-XSS-Protection: 1; mode=block");
+header("X-Content-Type-Options: nosniff");
+header("Referrer-Policy: strict-origin-when-cross-origin");
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -119,7 +130,7 @@ if ($u_id) {
         </a>
         
         <div class="flex-grow max-w-2xl hidden md:block">
-            <form action="arama.php" method="GET" class="search-box flex items-center px-5 py-2.5 rounded-xl">
+            <form action="kiyasla.php" method="GET" class="search-box flex items-center px-5 py-2.5 rounded-xl">
                 <input type="text" name="q" placeholder="Esnaf, ürün veya dükkan ara..." class="bg-transparent w-full outline-none text-sm font-medium">
                 <button type="submit"><i class="fa-solid fa-magnifying-glass text-indigo-600"></i></button>
             </form>
@@ -202,7 +213,7 @@ if ($u_id) {
                 <a href="urun_ekle.php" class="nav-link text-indigo-600 font-bold uppercase underline">Ürün Ekle +</a>
             <?php endif; ?>
 
-            <a href="#" class="nav-link text-orange-500 font-bold uppercase">Yıldız Esnaflar ✨</a>
+            <a href="kiyasla.php" class="nav-link text-amber-500 font-bold uppercase underline tracking-wider">🔍 Ürün Kıyasla</a>
         </div>
     </div>
 </header>

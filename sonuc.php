@@ -2,13 +2,13 @@
 ob_start();
 session_start();
 require_once 'baglan.php';
-require_once 'iyzipay/IyzipayBootstrap.php';
-IyzipayBootstrap::init();
+require_once 'ayarlar.php';
+require_once 'vendor/autoload.php';
 
 $options = new \Iyzipay\Options();
-$options->setApiKey("");
-$options->setSecretKey("");
-$options->setBaseUrl("https://sandbox-api.iyzipay.com");
+$options->setApiKey(trim(IYZICO_API_KEY));
+$options->setSecretKey(trim(IYZICO_SECRET_KEY));
+$options->setBaseUrl(IYZICO_BASE_URL);
 
 $token = isset($_POST['token']) ? $_POST['token'] : null;
 $siparis_no_get = isset($_GET['siparis_no']) ? $_GET['siparis_no'] : null;
@@ -56,6 +56,9 @@ if ($odeme_basarili && isset($_SESSION['siparis_hazirlik'])) {
             ]);
 
             if ($sonuc) {
+                // Dükkan satış sayısını artır
+                $db->prepare("UPDATE esnaflar SET toplam_satis = toplam_satis + ? WHERE dukkan_id = ?")->execute([$urun['adet'], $urun['dukkan_id']]);
+                
                 // Kaydı yapılan ürünü sepetten ve veritabanı sepetinden sil
                 unset($_SESSION['sepet'][$key]);
                 $sutun = $u_id ? "user_id" : "esnaf_id";

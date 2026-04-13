@@ -295,6 +295,9 @@ if (isset($_POST['sepet_onayla'])) {
             ]);
 
             if ($sonuc) {
+                // Dükkan satış sayısını artır
+                $db->prepare("UPDATE esnaflar SET toplam_satis = toplam_satis + ? WHERE dukkan_id = ?")->execute([$urun['adet'], $urun['dukkan_id']]);
+                
                 unset($_SESSION['sepet'][$key]);
                 $sutun = $u_id ? "user_id" : "esnaf_id";
                 $db->prepare("DELETE FROM sepet WHERE $sutun = ? AND urun_id = ? AND sepet_tipi = ?")->execute([$user_id, $urun['urun_id'], $urun['tip']]);
@@ -317,14 +320,15 @@ if (isset($_POST['urun_kaydet'])) {
     $fiyat = number_format((float)$_POST['fiyat'], 2, '.', '');
     $stok = $_POST['stok_miktari'];
     $tazelik = htmlspecialchars($_POST['tazelik_gunu']);
+    $urun_aciklama = isset($_POST['urun_aciklama']) ? htmlspecialchars($_POST['urun_aciklama']) : '';
     $ayirt_edilebilir = isset($_POST['ayirt_edilebilir']) ? 1 : 0; 
     $urun_foto = "";
     if (isset($_FILES['urun_foto']) && $_FILES['urun_foto']['size'] > 0) {
         $dosya_adi = time() . "-" . $_FILES['urun_foto']['name'];
         if (move_uploaded_file($_FILES['urun_foto']['tmp_name'], 'img/urunler/' . $dosya_adi)) { $urun_foto = $dosya_adi; }
     }
-    $ekle = $db->prepare("INSERT INTO urunler SET urun_id=?, dukkan_id=?, urun_adi=?, fiyat=?, stok_miktari=?, tazelik_gunu=?, ayirt_edilebilir=?, urun_foto=?");
-    $sonuc = $ekle->execute([$yeni_urun_id, $dukkan_id, $urun_adi, $fiyat, $stok, $tazelik, $ayirt_edilebilir, $urun_foto]);
+    $ekle = $db->prepare("INSERT INTO urunler SET urun_id=?, dukkan_id=?, urun_adi=?, urun_aciklama=?, fiyat=?, stok_miktari=?, tazelik_gunu=?, ayirt_edilebilir=?, urun_foto=?");
+    $sonuc = $ekle->execute([$yeni_urun_id, $dukkan_id, $urun_adi, $urun_aciklama, $fiyat, $stok, $tazelik, $ayirt_edilebilir, $urun_foto]);
     header("Location: index.php?durum=" . ($sonuc ? "uruneklendi" : "hata"));
     exit;
 }
@@ -353,6 +357,118 @@ if (isset($_POST['esnaf_vitrin_guncelle'])) {
     $guncelle = $db->prepare("UPDATE esnaflar SET dukkan_adi=?, esnaf_tipi=?, dukkan_aciklama=?, ilce=?, mahalle=? $logo_sql WHERE dukkan_id=?");
     $sonuc = $guncelle->execute($parametreler);
     header("Location: hesabim.php?durum=" . ($sonuc ? "ok" : "hata"));
+    exit;
+}
+
+// --- 6. BÖLÜM: YORUM VE DEĞERLENDİRME ---
+if (isset($_POST['yorum_kaydet'])) {
+    if (!$u_id) { header("Location: giris.php"); exit; }
+    
+    $dukkan_id = $_POST['dukkan_id'];
+    $puan = (int)$_POST['puan'];
+    $yorum_metni = htmlspecialchars($_POST['yorum_metni']);
+    
+    if ($puan >= 1 && $puan <= 5) {
+        $ekle = $db->prepare("INSERT INTO dukkan_yorumlar SET dukkan_id=?, user_id=?, puan=?, yorum_metni=?");
+        $sonuc = $ekle->execute([$dukkan_id, $u_id, $puan, $yorum_metni]);
+        
+        if ($sonuc) {
+            // Ortalama puanı ve toplam yorum sayısını güncelle
+            $hesapla = $db->prepare("SELECT AVG(puan) as ort, COUNT(*) as top FROM dukkan_yorumlar WHERE dukkan_id=?");
+            $hesapla->execute([$dukkan_id]);
+            $ist = $hesapla->fetch(PDO::FETCH_ASSOC);
+            
+            $db->prepare("UPDATE esnaflar SET ortalama_puan=?, toplam_yorum=? WHERE dukkan_id=?")->execute([$ist['ort'], $ist['top'], $dukkan_id]);
+        }
+    }
+    
+    header("Location: dukkan.php?id=" . $dukkan_id);
+    exit;
+}
+
+// --- 7. BÖLÜM: ÜRÜN MODAL AJAX Endpoint ---
+if (isset($_GET['urun_modal_getir'])) {
+    header('Content-Type: application/json');
+    $urun_id = (int)$_GET['urun_modal_getir'];
+    
+    $sorgu = $db->prepare("
+        SELECT u.*, e.dukkan_adi, e.esnaf_tipi, e.mahalle, e.sokak, 
+               e.ortalama_puan as esnaf_puan, e.toplam_yorum as esnaf_yorum_sayisi
+        FROM urunler u 
+        JOIN esnaflar e ON u.dukkan_id = e.dukkan_id 
+        WHERE u.urun_id = ?
+    ");
+    $sorgu->execute([$urun_id]);
+    $urun = $sorgu->fetch(PDO::FETCH_ASSOC);
+    
+    if ($urun) {
+        $yorumSor = $db->prepare("SELECT y.puan, y.yorum_metni, k.ad_soyad as musteri_adi 
+                                  FROM urun_yorumlar y 
+                                  JOIN kullanici_giris k ON y.user_id = k.user_id 
+                                  WHERE y.urun_id = ? 
+                                  ORDER BY y.yorum_id DESC LIMIT 5");
+        $yorumSor->execute([$urun_id]);
+        $urun['yorumlar'] = $yorumSor->fetchAll(PDO::FETCH_ASSOC);
+
+        // Kullanıcı giriş yaptıysa modalda "Yorum Yap" formunu göstermek için user_id bilsin
+        $urun['giren_user'] = $_SESSION['user_id'] ?? null;
+
+        echo json_encode(['status' => 'success', 'data' => $urun]);
+    } else {
+        echo json_encode(['status' => 'error']);
+    }
+    exit;
+}
+
+// --- 8. BÖLÜM: PROFİL FOTOĞRAFI GÜNCELLEME ---
+if (isset($_POST['profil_foto_guncelle'])) {
+    if (!$u_id) { header("Location: giris.php"); exit; }
+    
+    if (isset($_FILES['profil_foto']) && $_FILES['profil_foto']['error'] == 0) {
+        $dosya_uzantisi = pathinfo($_FILES['profil_foto']['name'], PATHINFO_EXTENSION);
+        $yeni_ad = "user_" . $u_id . "_" . time() . "." . $dosya_uzantisi;
+        $hedef_klasor = 'img/kullanicilar/';
+        
+        if (!file_exists($hedef_klasor)) {
+            mkdir($hedef_klasor, 0777, true);
+        }
+        
+        if (move_uploaded_file($_FILES['profil_foto']['tmp_name'], $hedef_klasor . $yeni_ad)) {
+            $db->prepare("UPDATE kullanici_giris SET logo = ? WHERE user_id = ?")->execute([$yeni_ad, $u_id]);
+            header("Location: hesabim.php?durum=fotoguncellendi");
+        } else {
+            header("Location: hesabim.php?durum=fotohata");
+        }
+    } else {
+        header("Location: hesabim.php?durum=fotosecilmedi");
+    }
+    exit;
+}
+
+// --- 9. BÖLÜM: ÜRÜN YORUMU KAYDET ---
+if (isset($_POST['urun_yorumu_kaydet'])) {
+    if (!$u_id) { header("Location: giris.php"); exit; }
+    
+    $urun_id = (int)$_POST['urun_id'];
+    $puan = (int)$_POST['puan'];
+    $yorum_metni = trim($_POST['yorum_metni']);
+    
+    if ($puan >= 1 && $puan <= 5) {
+        $sonuc = $db->prepare("INSERT INTO urun_yorumlar (urun_id, user_id, puan, yorum_metni) VALUES (?, ?, ?, ?)")
+                   ->execute([$urun_id, $u_id, $puan, $yorum_metni]);
+        
+        if ($sonuc) {
+            // Ürünün ortalama puanını ve toplam yorum sayısını güncelle
+            $hesapla = $db->prepare("SELECT AVG(puan) as ort, COUNT(*) as top FROM urun_yorumlar WHERE urun_id=?");
+            $hesapla->execute([$urun_id]);
+            $ist = $hesapla->fetch(PDO::FETCH_ASSOC);
+            
+            $db->prepare("UPDATE urunler SET ortalama_puan=?, toplam_yorum=? WHERE urun_id=?")
+               ->execute([$ist['ort'], $ist['top'], $urun_id]);
+        }
+    }
+    
+    header("Location: index.php?durum=yorum_eklendi");
     exit;
 }
 

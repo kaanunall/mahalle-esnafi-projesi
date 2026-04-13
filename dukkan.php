@@ -27,6 +27,11 @@ $urun_sor = $db->prepare("SELECT * FROM urunler WHERE dukkan_id = ? ORDER BY uru
 $urun_sor->execute([$id_al]);
 $urunler = $urun_sor->fetchAll(PDO::FETCH_ASSOC);
 
+// Yorumları Çek
+$yorum_sor = $db->prepare("SELECT y.*, k.ad_soyad FROM dukkan_yorumlar y JOIN kullanici_giris k ON y.user_id = k.user_id WHERE y.dukkan_id = ? ORDER BY y.tarih DESC");
+$yorum_sor->execute([$id_al]);
+$yorumlar = $yorum_sor->fetchAll(PDO::FETCH_ASSOC);
+
 // Emoji Listesi (Esnaf tipine göre)
 $emojiler = [
     'Manav' => '🍅', 'Kasap' => '🥩', 'Fırın' => '🥖', 
@@ -67,10 +72,22 @@ $vitrin_emoji = $emojiler[$dukkan['esnaf_tipi']] ?? $emojiler['default'];
                     📍 <?php echo htmlspecialchars($dukkan['mahalle']); ?> Mahallesi'nin emektarı
                 </p>
                 
-                <div class="bg-gray-50/50 p-6 rounded-3xl border-l-4 border-indigo-500 max-w-2xl">
+                <div class="bg-gray-50/50 p-6 rounded-3xl border-l-4 border-indigo-500 max-w-2xl mb-6">
                     <p class="text-gray-600 font-medium leading-relaxed italic">
                         "<?php echo nl2br(htmlspecialchars($dukkan['dukkan_aciklama'] ?? 'Mahallemize en taze ürünleri sunmak için buradayız. Her zaman bekleriz!')); ?>"
                     </p>
+                </div>
+
+                <div class="flex gap-8 items-center bg-white p-4 rounded-2xl shadow-sm inline-flex border border-gray-100">
+                    <div class="text-center">
+                        <span class="block text-3xl font-black text-indigo-600 mb-1"><?php echo $dukkan['toplam_satis']; ?>+</span>
+                        <span class="text-[10px] text-gray-400 font-bold tracking-widest uppercase">Toplam Satış</span>
+                    </div>
+                    <div class="w-px h-12 bg-gray-100"></div>
+                    <div class="text-center">
+                        <span class="block text-3xl font-black text-amber-500 mb-1">⭐ <?php echo number_format($dukkan['ortalama_puan'], 1); ?></span>
+                        <span class="text-[10px] text-gray-400 font-bold tracking-widest uppercase"><?php echo $dukkan['toplam_yorum']; ?> Yorum</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -116,6 +133,63 @@ $vitrin_emoji = $emojiler[$dukkan['esnaf_tipi']] ?? $emojiler['default'];
                 <p class="handwritten text-3xl text-gray-400">Esnafımız henüz tezgahı kurmadı...</p>
             </div>
         <?php endif; ?>
+    </div>
+
+    <!-- YORUMLAR BÖLÜMÜ -->
+    <div class="mt-20">
+        <h3 class="font-black text-3xl text-gray-800 tracking-tighter uppercase italic mb-8">Müşteri Değerlendirmeleri</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="md:col-span-1">
+                <div class="bg-white p-8 rounded-[3rem] shadow-sm border border-gray-100 sticky top-10">
+                    <h4 class="font-black text-xl mb-4 text-gray-800 tracking-tighter">Esnafı Değerlendir</h4>
+                    <?php if (isset($_SESSION['user_id'])): ?>
+                        <form action="islem.php" method="POST" class="space-y-4">
+                            <input type="hidden" name="dukkan_id" value="<?php echo $id_al; ?>">
+                            <select name="puan" required class="w-full p-4 bg-gray-50 rounded-2xl outline-none font-semibold text-gray-600">
+                                <option value="5">⭐⭐⭐⭐⭐ Mükemmel</option>
+                                <option value="4">⭐⭐⭐⭐ Çok İyi</option>
+                                <option value="3">⭐⭐⭐ İdare Eder</option>
+                                <option value="2">⭐⭐ Kötü</option>
+                                <option value="1">⭐ Çok Kötü</option>
+                            </select>
+                            <textarea name="yorum_metni" rows="4" placeholder="Esnafımız hakkında ne düşünüyorsun?" class="w-full p-4 bg-gray-50 rounded-2xl outline-none resize-none font-medium text-sm"></textarea>
+                            <button name="yorum_kaydet" class="w-full bg-amber-500 hover:bg-black text-white p-4 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all">Yorumu Gönder</button>
+                        </form>
+                    <?php else: ?>
+                        <div class="bg-gray-50 p-6 rounded-2xl text-center border border-gray-100">
+                            <p class="text-xs font-semibold text-gray-500 mb-4 mt-2">Sadece giriş yapan mahalleliler yorum bırakabilir.</p>
+                            <a href="giris.php" class="inline-block bg-gray-900 text-white px-6 py-3 rounded-full text-[10px] tracking-widest font-bold uppercase hover:bg-amber-500 transition-all">Giriş Yap</a>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="md:col-span-2 space-y-4">
+                <?php if (!empty($yorumlar)): ?>
+                    <?php foreach ($yorumlar as $y): ?>
+                        <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 flex gap-5">
+                            <div class="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center font-black text-amber-600 text-xl shrink-0">
+                                <?php echo mb_substr($y['ad_soyad'], 0, 1, 'UTF-8'); ?>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-bold text-gray-900"><?php echo htmlspecialchars($y['ad_soyad']); ?></span>
+                                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-widest"><?php echo date('d.m.Y', strtotime($y['tarih'])); ?></span>
+                                </div>
+                                <div class="text-amber-400 text-sm mb-3"><?php echo str_repeat('⭐', $y['puan']); ?></div>
+                                <p class="text-gray-600 text-sm font-medium leading-relaxed"><?php echo nl2br(htmlspecialchars($y['yorum_metni'] ?? '')); ?></p>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="text-center p-12 bg-gray-50 rounded-[3rem] border border-dashed border-gray-200">
+                        <p class="handwritten text-3xl text-gray-400 mb-2">Sessizlik...</p>
+                        <p class="text-sm font-medium text-gray-500">Bu esnafa henüz yorum yapılmamış. İlk değerlendiren sen ol!</p>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
     </div>
 
 </main>

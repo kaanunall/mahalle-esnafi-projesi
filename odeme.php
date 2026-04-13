@@ -10,8 +10,9 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once 'baglan.php';
-require_once 'iyzipay/IyzipayBootstrap.php'; 
-IyzipayBootstrap::init();
+require_once 'ayarlar.php';
+require_once 'vendor/autoload.php';
+
 
 // 1. Session'dan hazırlanan sipariş verilerini çekelim
 $siparis_verileri = $_SESSION['siparis_hazirlik'] ?? null;
@@ -38,11 +39,11 @@ if ($toplam_tutar <= 0) {
 
 $fiyat_format = number_format($toplam_tutar, 2, '.', '');
 
-// 3. Iyzico Ayarları (Sandbox Bilgilerin Sabit Kalsın)
+// 3. Iyzico Ayarları (Merkezi ayarlar.php'den Çekiliyor)
 $options = new \Iyzipay\Options();
-$options->setApiKey("");
-$options->setSecretKey("");
-$options->setBaseUrl("https://sandbox-api.iyzipay.com");
+$options->setApiKey(trim(IYZICO_API_KEY));
+$options->setSecretKey(trim(IYZICO_SECRET_KEY));
+$options->setBaseUrl(IYZICO_BASE_URL);
 
 $request = new \Iyzipay\Request\CreateCheckoutFormInitializeRequest();
 $request->setLocale("tr");
@@ -57,7 +58,7 @@ $request->setPaymentGroup("PRODUCT");
 $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https" : "http";
 $domain = $_SERVER['HTTP_HOST'];
 // Proje klasör yolunu kontrol et (mahalle_esnafi ise aynen kalmalı)
-$callbackUrl = $protocol . "://" . $domain . "/mahalle_esnafi/sonuc.php?siparis_no=" . $siparis_no;
+$callbackUrl = SITE_URL . "/sonuc.php?siparis_no=" . $siparis_no;
 $request->setCallbackUrl($callbackUrl);
 
 // 4. Alıcı Bilgilerini Çekme
@@ -88,23 +89,23 @@ if ($u_id) {
 
 $buyer = new \Iyzipay\Model\Buyer();
 $buyer->setId("" . $kimlik_id); 
-$buyer->setName($ad_soyad); 
-$buyer->setSurname(""); // Soyisim boş kalmamalı
-$buyer->setGsmNumber("");
-$buyer->setEmail($email);
-$buyer->setIdentityNumber("");
+$buyer->setName(trim($ad_soyad)); 
+$buyer->setSurname("Musteri"); // Soyisim boş kalmamalı
+$buyer->setGsmNumber("+905555555555"); // Telefon zorunlu olabilir
+$buyer->setEmail(trim($email));
+$buyer->setIdentityNumber("74300864791"); // TC Kimlik zorunlu olabilir
 $buyer->setIp($_SERVER['REMOTE_ADDR']);
 $buyer->setCity("Istanbul");
 $buyer->setCountry("Turkey");
-$buyer->setRegistrationAddress($siparis_verileri['teslimat_adresi'] ?? "Adres Belirtilmedi");
+$buyer->setRegistrationAddress(trim($siparis_verileri['teslimat_adresi'] ?? "Adres Belirtilmedi"));
 $request->setBuyer($buyer);
 
 // Adres Bilgileri
 $address = new \Iyzipay\Model\Address();
-$address->setContactName($ad_soyad);
+$address->setContactName(trim($ad_soyad));
 $address->setCity("Istanbul");
 $address->setCountry("Turkey");
-$address->setAddress($siparis_verileri['teslimat_adresi'] ?? "Adres Belirtilmedi");
+$address->setAddress(trim($siparis_verileri['teslimat_adresi'] ?? "Adres Belirtilmedi"));
 $request->setShippingAddress($address);
 $request->setBillingAddress($address);
 

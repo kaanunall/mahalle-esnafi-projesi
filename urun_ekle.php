@@ -60,6 +60,12 @@ $dukkan_id = $dukkan['dukkan_id'];
                            class="w-full bg-gray-50 border-none rounded-3xl p-5 focus:ring-4 focus:ring-amber-100 transition-all font-bold text-gray-800">
                 </div>
 
+                <div class="space-y-2 col-span-full">
+                    <label class="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 ml-4">Ürün Detaylı Açıklaması</label>
+                    <textarea name="urun_aciklama" rows="4" placeholder="Ürününüzün lezzeti, yapılışı veya malzemeleri hakkında müşterilerinizi iştahlandıracak bir açıklama yazın..." 
+                              class="w-full bg-gray-50 border-none rounded-3xl p-5 focus:ring-4 focus:ring-amber-100 transition-all font-medium text-gray-800 resize-none"></textarea>
+                </div>
+
                 <div class="col-span-full">
                     <div class="p-6 bg-amber-50 rounded-[2rem] border-2 border-dashed border-amber-200 flex items-center justify-between group hover:border-amber-400 transition-all">
                         <div class="flex items-center gap-4">

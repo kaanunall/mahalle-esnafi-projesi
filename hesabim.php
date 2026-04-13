@@ -53,12 +53,23 @@ if (!$user) {
         </div>
 
         <div class="relative flex flex-col md:flex-row items-center gap-8">
-            <div class="w-32 h-32 bg-indigo-600 rounded-full flex items-center justify-center text-white text-5xl font-black shadow-xl border-4 border-white uppercase overflow-hidden">
-                <?php if($esnaf_id && !empty($user['dukkan_logo'])): ?>
-                    <img src="img/dukkanlar/<?php echo $user['dukkan_logo']; ?>" class="w-full h-full object-cover">
-                <?php else: ?>
-                    <?php echo mb_substr($isim, 0, 1, 'UTF-8'); ?>
-                <?php endif; ?>
+            <div class="flex flex-col items-center">
+                <div class="w-32 h-32 bg-indigo-600 rounded-full flex items-center justify-center text-white text-5xl font-black shadow-xl border-4 border-white uppercase overflow-hidden relative group">
+                    <?php if($esnaf_id && !empty($user['dukkan_logo']) && file_exists('img/dukkanlar/'.$user['dukkan_logo'])): ?>
+                        <img src="img/dukkanlar/<?php echo $user['dukkan_logo']; ?>" class="w-full h-full object-cover">
+                    <?php elseif($user_id && !empty($user['logo']) && file_exists('img/kullanicilar/'.$user['logo'])): ?>
+                        <img src="img/kullanicilar/<?php echo $user['logo']; ?>" class="w-full h-full object-cover">
+                    <?php else: ?>
+                        <?php echo mb_substr($isim, 0, 1, 'UTF-8'); ?>
+                    <?php endif; ?>
+                    
+                    <button onclick="modalAc('profilFotoModal')" class="absolute inset-0 bg-black/50 hidden group-hover:flex items-center justify-center transition-all duration-300">
+                        <i class="fa-solid fa-camera text-2xl text-white"></i>
+                    </button>
+                </div>
+                <button onclick="modalAc('profilFotoModal')" class="mt-3 text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:underline bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+                    Fotoğrafı Değiştir
+                </button>
             </div>
             <div class="text-center md:text-left">
                 <h1 class="text-4xl font-black text-gray-900 tracking-tighter uppercase italic">
@@ -212,6 +223,20 @@ if (!$user) {
             <p class="text-[10px] text-gray-400 font-bold px-2 italic text-center uppercase tracking-widest leading-relaxed">Güvenlik için e-posta adresine bir kod göndereceğiz komşu.</p>
             <button type="submit" name="dogrulama_iste" class="w-full bg-gray-900 text-white py-4 rounded-2xl font-black uppercase tracking-tighter hover:bg-indigo-600 transition">KOD GÖNDER</button>
             <button type="button" onclick="modalKapat('guvenlikModal')" class="w-full text-gray-400 font-bold py-2 text-[10px] uppercase text-center block">İptal Et</button>
+        </form>
+    </div>
+</div>
+
+<div id="profilFotoModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-[100] backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-[3rem] p-10 shadow-2xl text-center">
+        <h3 class="font-black text-2xl text-gray-800 uppercase italic mb-6 tracking-tighter">FOTOĞRAFI GÜNCELLE</h3>
+        <form action="islem.php" method="POST" enctype="multipart/form-data" class="space-y-4 text-left">
+            <p class="text-[10px] text-gray-400 font-bold px-2 italic text-center uppercase tracking-widest leading-relaxed mb-4">Kendine yakışan güzel bir resim seç komşu!</p>
+            <div class="space-y-2">
+                <input type="file" name="profil_foto" accept="image/*" class="w-full p-4 bg-gray-50 rounded-2xl text-xs font-bold border-2 border-indigo-100 focus:border-indigo-600" required>
+            </div>
+            <button type="submit" name="profil_foto_guncelle" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black uppercase tracking-tighter hover:bg-black transition mt-4 shadow-lg">FOTOĞRAFI YÜKLE</button>
+            <button type="button" onclick="modalKapat('profilFotoModal')" class="w-full text-gray-400 font-bold py-2 text-[10px] uppercase text-center block">İptal Et</button>
         </form>
     </div>
 </div>
