@@ -10,5 +10,5 @@ define('MAIL_PORT', 587);
 // Anahtarları canlı sistemden alınca başındaki 'sandbox-' ibareleri KALKACAKTIR!
 define('IYZICO_BASE_URL', 'https://sandbox-api.iyzipay.com');
 define('IYZICO_API_KEY', 'sandbox-M3SsARsTGTCYGlcdvOnXbHrMfMst1Ost');
-define('IYZICO_SECRET_KEY', 'sandbox-v2xL11111111VbzXv0kM7j6rA1111111'); // Lütfen Gerçek Secret Key'inizi giriniz
+define('IYZICO_SECRET_KEY', 'sandbox-SkpLTkH9V2yTF7De7lhm8SQZLHCEZ9aL'); // Lütfen Gerçek Secret Key'inizi giriniz
 ?>
