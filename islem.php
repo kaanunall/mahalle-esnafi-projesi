@@ -239,6 +239,14 @@ if (isset($_POST['sepet_onayla'])) {
     // --- GENEL HAZIRLIK ---
     $ortak_siparis_no = rand(100000, 999999);
 
+    // Müşteri bilgisini çek (Bildirim için)
+    $musteri_sor = $db->prepare("SELECT ad_soyad, telefon, email FROM kullanici_giris WHERE user_id = ?");
+    $musteri_sor->execute([$user_id]);
+    $musteri_bilgi = $musteri_sor->fetch(PDO::FETCH_ASSOC);
+    $musteri_adi   = $musteri_bilgi['ad_soyad'] ?? 'Bir Müşteri';
+    $musteri_tel   = $musteri_bilgi['telefon']  ?? 'Belirtilmemiş';
+    $musteri_email = $musteri_bilgi['email']    ?? 'Belirtilmemiş';
+
     // Online kart ise verileri session'a koyup odeme.php'ye yolla
     if ($odeme_yontemi == 'online_kart') {
         $_SESSION['siparis_hazirlik'] = [
@@ -295,6 +303,20 @@ if (isset($_POST['sepet_onayla'])) {
             ]);
 
             if ($sonuc) {
+                // BİLDİRİM EKLE (Dükkan Sahibi İçin)
+                $bildirim_mesaj = json_encode([
+                    'baslik' => 'Kapıda Ödeme Siparişi',
+                    'ad'     => $musteri_adi,
+                    'tel'    => $musteri_tel,
+                    'email'  => $musteri_email,
+                    'adres'  => $teslimat_adresi,
+                    'urun'   => $urun['ad'] ?? $urun['urun_adi'] ?? 'İsimsiz Ürün',
+                    'adet'   => $urun['adet'],
+                    'not'    => trim($siparis_notu),
+                ], JSON_UNESCAPED_UNICODE);
+                $bildirim_ekle = $db->prepare("INSERT INTO bildirimler SET dukkan_id = ?, mesaj = ?");
+                $bildirim_ekle->execute([$urun['dukkan_id'], $bildirim_mesaj]);
+
                 // Dükkan satış sayısını artır
                 $db->prepare("UPDATE esnaflar SET toplam_satis = toplam_satis + ? WHERE dukkan_id = ?")->execute([$urun['adet'], $urun['dukkan_id']]);
                 

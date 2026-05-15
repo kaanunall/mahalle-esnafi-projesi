@@ -2,7 +2,7 @@
 // Bu bilgiler gizli kalmalı!
 define('MAIL_HOST', 'smtp.gmail.com');
 define('MAIL_USER', 'esnaf.iletisim.demo@gmail.com');
-define('MAIL_PASS', 'abcd efgh ijkl mnop'); // Lütfen kendi Google Uygulama Şifrenizi giriniz
+define('MAIL_PASS', 'vedettmzfxenuron');
 define('MAIL_PORT', 587);
 
 // --- IYZICO ÖDEME SİSTEMİ BİLGİLERİ ---

@@ -42,16 +42,31 @@ if(isset($_POST['esnaf_kod_gonder'])){
 
             try {
                 $sifre_hash = password_hash($sifre, PASSWORD_DEFAULT);
+                $dogrulama_kod = rand(100000, 999999);
+                $kod_son_tarih = date("Y-m-d H:i:s", strtotime('+10 minutes'));
+                
                 $db->beginTransaction();
                 $s1 = $db->prepare("INSERT INTO esnaflar SET dukkan_id=?, dukkan_adi=?, esnaf_tipi=?, il='İstanbul', ilce=?, mahalle=?, sokak=?, bina_no=?");
                 $s1->execute([$yeni_id, $dukkan_adi, $esnaf_tipi, $ilce, $mahalle, $sokak, $bina_no]);
                 
-                $s2 = $db->prepare("INSERT INTO esnaf_giris SET esnaf_id=?, dukkan_id=?, email=?, sifre=?");
-                $s2->execute([$yeni_id, $yeni_id, $email, $sifre_hash]);
+                $s2 = $db->prepare("INSERT INTO esnaf_giris SET esnaf_id=?, dukkan_id=?, email=?, sifre=?, dogrulama_kod=?, kod_son_tarih=?, kod_durum=0, email_dogrulandi=0");
+                $s2->execute([$yeni_id, $yeni_id, $email, $sifre_hash, $dogrulama_kod, $kod_son_tarih]);
                 
                 $db->commit();
-                echo "<script>alert('Dükkan başarıyla açıldı!'); window.location='giris.php';</script>";
-                exit;
+                
+                $mail_gonderildi = mailGonder($email, $dukkan_adi, $dogrulama_kod);
+                
+                if($mail_gonderildi){
+                    $_SESSION['dogrulama_esnaf_id'] = $yeni_id;
+                    $_SESSION['dogrulama_tipi'] = 'kayit_esnaf';
+                    $_SESSION['dogrulama_email'] = $email;
+                    echo "<script>window.location='dogrulama.php?islem=kayit';</script>";
+                    exit;
+                } else {
+                    $db->exec("DELETE FROM esnaf_giris WHERE esnaf_id = $yeni_id");
+                    $db->exec("DELETE FROM esnaflar WHERE dukkan_id = $yeni_id");
+                    $mesaj = "Doğrulama kodu gönderilemedi. Lütfen tekrar deneyin.";
+                }
             } catch (Exception $ex) { 
                 $db->rollBack(); 
                 $mesaj = "Hata oluştu, lütfen tekrar deneyin."; 

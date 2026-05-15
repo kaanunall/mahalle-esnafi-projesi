@@ -40,11 +40,24 @@ if(isset($_POST['kod_gonder'])){
             } while($id_check->rowCount() > 0);
             
             $sifre_hash = password_hash($sifre, PASSWORD_DEFAULT);
-            $kaydet = $db->prepare("INSERT INTO kullanici_giris SET user_id=?, ad_soyad=?, email=?, sifre=?, asıl_ilce=?, asıl_mahalle=?");
+            $dogrulama_kod = rand(100000, 999999);
+            $kod_son_tarih = date("Y-m-d H:i:s", strtotime('+10 minutes'));
             
-            if($kaydet->execute([$user_id, $ad_soyad, $email, $sifre_hash, $ilce, $mahalle])){
-                echo "<script>alert('Aramıza hoş geldin komşu! Şimdi giriş yapabilirsin.'); window.location='giris.php';</script>";
-                exit;
+            $kaydet = $db->prepare("INSERT INTO kullanici_giris SET user_id=?, ad_soyad=?, email=?, sifre=?, asıl_ilce=?, asıl_mahalle=?, dogrulama_kod=?, kod_son_tarih=?, kod_durum=0, email_dogrulandi=0");
+            
+            if($kaydet->execute([$user_id, $ad_soyad, $email, $sifre_hash, $ilce, $mahalle, $dogrulama_kod, $kod_son_tarih])){
+                $mail_gonderildi = mailGonder($email, $ad_soyad, $dogrulama_kod);
+                
+                if($mail_gonderildi){
+                    $_SESSION['dogrulama_user_id'] = $user_id;
+                    $_SESSION['dogrulama_tipi'] = 'kayit_komsu';
+                    $_SESSION['dogrulama_email'] = $email;
+                    echo "<script>window.location='dogrulama.php?islem=kayit';</script>";
+                    exit;
+                } else {
+                    $db->exec("DELETE FROM kullanici_giris WHERE user_id = $user_id");
+                    $mesaj = "Doğrulama kodu gönderilemedi. Lütfen tekrar deneyin.";
+                }
             } else {
                 $mesaj = "Kayıt sırasında bir hata oluştu!";
             }

@@ -35,6 +35,11 @@ if ($user_id) {
     $rol = "Mahalle Esnafı";
     $isim = $user['dukkan_adi'] ?? "Esnaf Komşumuz";
     $email = $user['email'] ?? 'E-posta yok';
+
+    // Bildirimleri Çek (Sadece Esnaf İçin)
+    $bildirim_sor = $db->prepare("SELECT * FROM bildirimler WHERE dukkan_id = ? ORDER BY tarih DESC LIMIT 10");
+    $bildirim_sor->execute([$user['dukkan_id']]);
+    $bildirimler = $bildirim_sor->fetchAll(PDO::FETCH_ASSOC);
 }
 
 if (!$user) {
@@ -107,6 +112,78 @@ if (!$user) {
         </div>
 
         <div class="md:col-span-2 space-y-8">
+            <?php if($esnaf_id && !empty($bildirimler)): ?>
+            <div class="bg-white border border-indigo-100 rounded-[2.5rem] p-10 shadow-xl">
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                        <i class="fa-solid fa-bell text-xl text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-2xl text-gray-900 tracking-tighter uppercase italic">Sipariş Bildirimleri</h3>
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]"><?php echo count($bildirimler); ?> yeni bildirim</p>
+                    </div>
+                </div>
+                <div class="space-y-5">
+                    <?php foreach($bildirimler as $b):
+                        $veri = json_decode($b['mesaj'], true);
+                        if (!$veri) continue; // Eski format ise atla
+                    ?>
+                    <div class="border-2 border-indigo-50 hover:border-indigo-200 transition-all rounded-3xl overflow-hidden">
+                        <!-- Başlık Bandı -->
+                        <div class="bg-indigo-600 px-6 py-3 flex justify-between items-center">
+                            <span class="font-black text-white text-xs uppercase tracking-widest">
+                                💵 <?php echo htmlspecialchars($veri['baslik']); ?>
+                            </span>
+                            <span class="text-[9px] font-bold text-white/60 uppercase">
+                                <?php echo date('d.m.Y H:i', strtotime($b['tarih'])); ?>
+                            </span>
+                        </div>
+                        <!-- İçerik -->
+                        <div class="p-6 grid grid-cols-1 gap-3">
+                            <!-- Ürün Bilgisi -->
+                            <div class="bg-indigo-50 rounded-2xl p-4 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[9px] font-black text-indigo-400 uppercase tracking-widest block mb-1">📦 Sipariş Edilen Ürün</span>
+                                    <span class="font-black text-gray-900 text-sm"><?php echo htmlspecialchars($veri['urun']); ?></span>
+                                </div>
+                                <span class="bg-indigo-600 text-white font-black text-sm px-4 py-2 rounded-xl">
+                                    x<?php echo (int)$veri['adet']; ?>
+                                </span>
+                            </div>
+                            <!-- Müşteri Bilgileri -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div class="bg-gray-50 rounded-2xl p-4">
+                                    <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">👤 Ad Soyad</span>
+                                    <span class="font-bold text-gray-800 text-sm"><?php echo htmlspecialchars($veri['ad']); ?></span>
+                                </div>
+                                <div class="bg-gray-50 rounded-2xl p-4">
+                                    <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">📞 Telefon</span>
+                                    <span class="font-bold text-gray-800 text-sm"><?php echo htmlspecialchars($veri['tel']); ?></span>
+                                </div>
+                                <div class="bg-gray-50 rounded-2xl p-4 md:col-span-2">
+                                    <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">✉️ E-Posta</span>
+                                    <span class="font-bold text-gray-800 text-sm"><?php echo htmlspecialchars($veri['email']); ?></span>
+                                </div>
+                            </div>
+                            <!-- Adres -->
+                            <div class="bg-gray-50 rounded-2xl p-4">
+                                <span class="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-1">📍 Teslimat Adresi</span>
+                                <span class="font-bold text-gray-800 text-sm leading-relaxed"><?php echo htmlspecialchars($veri['adres']); ?></span>
+                            </div>
+                            <!-- Sipariş Notu -->
+                            <div class="<?php echo !empty($veri['not']) ? 'bg-amber-50 border border-amber-100' : 'bg-gray-50'; ?> rounded-2xl p-4">
+                                <span class="text-[9px] font-black <?php echo !empty($veri['not']) ? 'text-amber-500' : 'text-gray-400'; ?> uppercase tracking-widest block mb-1">📝 Sipariş Notu</span>
+                                <span class="font-bold text-sm <?php echo !empty($veri['not']) ? 'text-amber-800' : 'text-gray-400 italic'; ?>">
+                                    <?php echo !empty($veri['not']) ? htmlspecialchars($veri['not']) : 'Not bırakılmadı'; ?>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <div class="bg-white border border-gray-100 rounded-[2.5rem] p-10 shadow-sm">
                 <h3 class="font-black text-2xl text-gray-800 tracking-tighter uppercase italic mb-6">Hesap Detayları</h3>
                 <div class="space-y-4">

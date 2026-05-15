@@ -54,7 +54,7 @@ if (isset($_POST['sifre_sifirlama_talebi'])) {
                 $mesaj_tipi = "hata";
             }
         } else {
-            // Güvenlik: Email olmasa bile aynı başarılı mesajı veriyoruz ki sistemde hangi maillerin kayıtlı olduğu belli olmasın.
+            
             $mesaj = "Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.";
             $mesaj_tipi = "ok";
         }

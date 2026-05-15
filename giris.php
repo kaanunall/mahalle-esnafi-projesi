@@ -56,6 +56,34 @@ if (isset($_POST['giris_deneme'])) {
 
     // Şifre Doğrulama (Nesne yapısı: $user->sifre)
     if ($user && password_verify($sifre, $user->sifre)) {
+        
+        // Email doğrulama kontrolü (admin hariç)
+        if ($tip != "admin" && isset($user->email_dogrulandi) && $user->email_dogrulandi == 0) {
+            $dogrulama_kod = rand(100000, 999999);
+            $kod_son_tarih = date("Y-m-d H:i:s", strtotime('+10 minutes'));
+            
+            $tablo = ($tip == "komsu") ? "kullanici_giris" : "esnaf_giris";
+            $id_sutun = ($tip == "komsu") ? "user_id" : "esnaf_id";
+            $id_deger = ($tip == "komsu") ? $user->user_id : $user->esnaf_id;
+            $isim = ($tip == "komsu") ? $user->ad_soyad : $user->dukkan_adi;
+            
+            $db->prepare("UPDATE $tablo SET dogrulama_kod = ?, kod_son_tarih = ?, kod_durum = 0 WHERE $id_sutun = ?")
+               ->execute([$dogrulama_kod, $kod_son_tarih, $id_deger]);
+            mailGonder($email, $isim, $dogrulama_kod);
+            
+            if ($tip == "komsu") {
+                $_SESSION['dogrulama_user_id'] = $user->user_id;
+            } else {
+                $_SESSION['dogrulama_esnaf_id'] = $user->esnaf_id;
+            }
+            $_SESSION['dogrulama_tipi'] = 'kayit';
+            $_SESSION['dogrulama_email'] = $email;
+            $_SESSION['giris_email'] = $email;
+            
+            echo "<script>window.location='dogrulama.php?islem=kayit';</script>";
+            exit;
+        }
+        
         // Siber Güvenlik İyileştirmesi: Oturum Sabitleme (Session Fixation) Koruması
         session_regenerate_id(true);
         

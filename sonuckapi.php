@@ -29,6 +29,14 @@ if (isset($_POST['siparis_ver']) && !empty($_SESSION['sepet'])) {
     $secili_adres = $_POST['secili_adres_metni'] ?? 'Adres Belirtilmedi';
     $siparis_notu = $_POST['siparis_notu'] ?? '';
     
+    // 3.1 Müşteri Bilgisini Çek (Bildirim için)
+    $musteri_sor = $db->prepare("SELECT ad_soyad, telefon, email FROM kullanici_giris WHERE user_id = ?");
+    $musteri_sor->execute([$kimlik_id]);
+    $musteri_bilgi = $musteri_sor->fetch(PDO::FETCH_ASSOC);
+    $musteri_adi    = $musteri_bilgi['ad_soyad'] ?? 'Bir Müşteri';
+    $musteri_tel    = $musteri_bilgi['telefon']  ?? 'Belirtilmemiş';
+    $musteri_email  = $musteri_bilgi['email']    ?? 'Belirtilmemiş';
+
     // Aynı anda alınan ürünleri gruplamak için tek bir Sipariş Numarası
     $siparis_no = "K-" . rand(100000, 999999);
 
@@ -90,6 +98,22 @@ if (isset($_POST['siparis_ver']) && !empty($_SESSION['sepet'])) {
                     'kapida',    // odeme_yontemi (isteğine göre sabitlendi)
                     'Beklemede'  // odeme_durumu (isteğine göre sabitlendi)
                 ]);
+
+                // BİLDİRİM EKLE (Dükkan Sahibi İçin)
+                $urun_adi_bildirim = $urun['urun_adi'] ?? ($urun['ad'] ?? 'İsimsiz Ürün');
+                $not_satiri = !empty(trim($siparis_notu)) ? "<br><b>📝 Sipariş Notu:</b> " . htmlspecialchars($siparis_notu) : "";
+                $bildirim_mesaj = json_encode([
+                    'baslik'  => 'Kapıda Ödeme Siparişi',
+                    'ad'      => $musteri_adi,
+                    'tel'     => $musteri_tel,
+                    'email'   => $musteri_email,
+                    'adres'   => $secili_adres,
+                    'urun'    => $urun_adi_bildirim,
+                    'adet'    => $adet,
+                    'not'     => trim($siparis_notu),
+                ], JSON_UNESCAPED_UNICODE);
+                $bildirim_ekle = $db->prepare("INSERT INTO bildirimler SET dukkan_id = ?, mesaj = ?");
+                $bildirim_ekle->execute([$dukkan_id, $bildirim_mesaj]);
 
                 // Kayıt başarılıysa ürünü sepetten sil
                 unset($_SESSION['sepet'][$id]);
